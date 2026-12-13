@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mood Mirror Music</title>
 <style>
-:root{--bg:#F3F5F1;--card:#fff;--ink:#14211B;--muted:#52615A;--line:#CBD4CD;--accent:#1F5FD1;--on:#fff;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#0F1A15;--card:#16251E;--ink:#E7EFE9;--muted:#A0B1A7;--line:#2C4036;--accent:#6E9BFF;--on:#0F1A15;color-scheme:dark}}
+:root{--bg:#F3F5F1;--card:#fff;--ink:#14211B;--muted:#52615A;--line:#CBD4CD;--accent:#1F5FD1;--on:#fff;--danger:#C93B2B;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1A15;--card:#16251E;--ink:#E7EFE9;--muted:#A0B1A7;--line:#2C4036;--accent:#6E9BFF;--on:#0F1A15;--danger:#FF6B5B;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:600px;margin:0 auto;padding:24px 16px 60px}
@@ -14,11 +14,23 @@ h1{font-size:2rem;margin:0 0 6px;letter-spacing:-.02em}
 p{color:var(--muted);margin:0 0 12px}
 button{font:inherit;font-weight:600;background:var(--accent);color:var(--on);border:0;border-radius:10px;padding:12px 20px;cursor:pointer}
 button.alt{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.45);padding:9px 14px;font-size:.9rem}
-button:disabled{opacity:.5}
-button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0}
-.box li{margin:3px 0}
-#status{color:var(--muted);min-height:1.5em;margin-top:10px}
+button.sm{padding:6px 11px;font-size:.82rem;border-radius:8px}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.del{background:transparent;color:var(--danger);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:16px 0}
+.box-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap}
+.mood-row{border-top:1px solid var(--line);padding:12px 0}
+.mood-row:first-of-type{border-top:0;padding-top:4px}
+.mood-row:last-of-type{padding-bottom:2px}
+.mood-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.mood-title{font-weight:600}
+.badge-src{font-size:.75rem;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);color:var(--muted);margin-left:6px}
+.track-list{margin:6px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted)}
+.track-list li{margin:2px 0;word-break:break-all}
+.btn-group{display:flex;gap:6px;flex-wrap:wrap}
+#status{color:var(--muted);min-height:1.5em;margin-top:10px;font-size:.92rem}
 .stage{display:none;position:fixed;inset:0;z-index:10;background:#000;overflow:hidden}
 .stage.on{display:block}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
@@ -39,10 +51,20 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transfor
 <body>
 <main>
 <h1>Mood Mirror Music</h1>
-<p>Camera on pannina mirror maari irukkum. Unga mugathai paathu mood kandupidichu, song play pannum, mugathukku ethamaari quote-um kaattum.</p>
+<p>Camera on pannina mirror maari irukkum. Unga mugathai paathu mood kandupidichu, song/dialogue play pannum, mugathukku ethamaari quote-um kaattum.</p>
 <button id="go">Start mirror</button>
 <div id="status">Ready.</div>
-<div class="box"><b>Songs found on this site</b><ul id="songinfo"><li>Checking...</li></ul></div>
+
+<div class="box">
+  <div class="box-head">
+    <b>Songs / Dialogues Setup</b>
+    <button class="sm del" id="resetAll" style="display:none">Reset All to Default</button>
+  </div>
+  <p style="font-size:.84rem;margin-bottom:8px">Default-ah site songs play aagum. Neenga venumna unga phone-la irukura MP3 (song/dialogue) upload panni replace pannikalam.</p>
+  <div id="songinfo">Loading...</div>
+</div>
+
+<input type="file" id="filePicker" accept="audio/*,.mp3" multiple hidden>
 <p style="font-size:.9rem">Expressions are estimates from the face, not real feelings.</p>
 </main>
 
@@ -53,7 +75,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transfor
 <div class="quote" id="quote"></div>
 <div class="bottom">
 <div class="np" id="now"></div>
-<button class="alt" id="skip">Next song</button>
+<button class="alt" id="skip">Next audio</button>
 <button class="alt" id="recal">Recalibrate</button>
 <button class="alt" id="stop">Stop</button>
 </div>
@@ -65,7 +87,12 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transfor
 (function(){
 var MODEL="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/";
 var SILENT="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
-var MOODS=[{k:"happy",name:"Happy",em:"😊"},{k:"sad",name:"Sad",em:"😢"},{k:"angry",name:"Angry",em:"😠"},{k:"surprised",name:"Surprised",em:"😮"}];
+var MOODS=[
+  {k:"happy",name:"Happy",em:"😊"},
+  {k:"sad",name:"Sad",em:"😢"},
+  {k:"angry",name:"Angry",em:"😠"},
+  {k:"surprised",name:"Surprised",em:"😮"}
+];
 var Q={
 happy:{soft:["A calm smile like yours can quietly light up the whole day.","Good things are already finding their way to you.","Keep this gentle happiness, it suits you."],
 strong:["That smile is pure sunshine, spread it everywhere you go!","Your joy is loud and beautiful, never dim it for anyone.","Today you are living proof that happiness looks great on a face."]},
@@ -75,31 +102,195 @@ angry:{soft:["Take one slow breath, you are in charge of this moment.","Let the 
 strong:["Breathe out the fire, real power is staying calm.","That strong feeling is energy, aim it at something that builds you.","Pause, unclench, and choose peace, it is your superpower."]},
 surprised:{soft:["Life just showed you something new, stay curious.","A little surprise keeps the story interesting.","Something unexpected is also a chance to begin."],
 strong:["Wow, your eyes say the world just got more exciting!","Big surprises make big memories, enjoy every second!","Expect the unexpected, and let it amaze you!"]}};
-var songs={},nextIdx={},qIdx={},ema={happy:0,sad:0,angry:0,surprised:0};
-MOODS.forEach(function(m){songs[m.k]=[];nextIdx[m.k]=0});
+
+var defaultSongs={},customSongs={},songs={},nextIdx={},qIdx={},ema={happy:0,sad:0,angry:0,surprised:0};
+var objectUrls=[];
+MOODS.forEach(function(m){defaultSongs[m.k]=[];customSongs[m.k]=[];songs[m.k]=[];nextIdx[m.k]=0});
+
 var $=function(i){return document.getElementById(i)};
-var video=$("video"),audio=$("audio"),stage=$("stage"),statusEl=$("status"),live=$("live"),dbg=$("dbg"),quoteEl=$("quote"),now=$("now"),goBtn=$("go");
-var current=null,candidate=null,streak=0,running=false,stream=null,base=null,calib=[];
+var video=$("video"),audio=$("audio"),stage=$("stage"),statusEl=$("status"),live=$("live"),dbg=$("dbg"),quoteEl=$("quote"),now=$("now"),goBtn=$("go"),filePicker=$("filePicker");
+var current=null,candidate=null,streak=0,running=false,stream=null,base=null,calib=[],pickingMood=null;
 
 function setStatus(t){statusEl.textContent=t}
 function setQuote(t){quoteEl.classList.remove("show");setTimeout(function(){quoteEl.textContent=t;quoteEl.classList.add("show")},300)}
 function mood(k){return MOODS.filter(function(m){return m.k===k})[0]}
 
-async function loadSongs(){
-var jobs=[];
-MOODS.forEach(function(m){for(var i=1;i<=5;i++)(function(i){
-var url=m.k+i+".mp3";
-jobs.push(fetch(url,{method:"HEAD"}).then(function(r){if(r.ok)songs[m.k][i-1]={name:m.name+" song "+i,url:url}}).catch(function(){}));
-})(i)});
-await Promise.all(jobs);
-MOODS.forEach(function(m){songs[m.k]=songs[m.k].filter(Boolean)});
-$("songinfo").innerHTML=MOODS.map(function(m){var n=songs[m.k].length;
-return "<li>"+m.em+" "+m.name+": "+n+" song"+(n===1?"":"s")+(n?"":" (upload "+m.k+"1.mp3)")+"</li>"}).join("");
+// IndexedDB helpers to save user-uploaded MP3s persistently on their device
+var DB_NAME="MoodMirrorAudioDB",STORE_NAME="customTracks";
+function openDB(){
+  return new Promise(function(resolve,reject){
+    var req=indexedDB.open(DB_NAME,1);
+    req.onupgradeneeded=function(e){
+      var db=e.target.result;
+      if(!db.objectStoreNames.contains(STORE_NAME))db.createObjectStore(STORE_NAME);
+    };
+    req.onsuccess=function(e){resolve(e.target.result)};
+    req.onerror=function(e){reject(e.target.error)};
+  });
+}
+async function saveCustomToDB(moodKey,fileArray){
+  var db=await openDB();
+  return new Promise(function(resolve,reject){
+    var tx=db.transaction(STORE_NAME,"readwrite");
+    tx.objectStore(STORE_NAME).put(fileArray,moodKey);
+    tx.oncomplete=function(){resolve()};
+    tx.onerror=function(e){reject(e.target.error)};
+  });
+}
+async function deleteCustomFromDB(moodKey){
+  var db=await openDB();
+  return new Promise(function(resolve,reject){
+    var tx=db.transaction(STORE_NAME,"readwrite");
+    if(moodKey)tx.objectStore(STORE_NAME).delete(moodKey);
+    else tx.objectStore(STORE_NAME).clear();
+    tx.oncomplete=function(){resolve()};
+    tx.onerror=function(e){reject(e.target.error)};
+  });
+}
+async function loadCustomFromDB(){
+  try{
+    var db=await openDB();
+    return new Promise(function(resolve){
+      var tx=db.transaction(STORE_NAME,"readonly");
+      var store=tx.objectStore(STORE_NAME);
+      var tasks=MOODS.map(function(m){
+        return new Promise(function(res){
+          var r=store.get(m.k);
+          r.onsuccess=function(){
+            var arr=r.result||[];
+            customSongs[m.k]=arr.map(function(item){
+              var u=URL.createObjectURL(item.blob);
+              objectUrls.push(u);
+              return {name:item.name,url:u,isCustom:true};
+            });
+            res();
+          };
+          r.onerror=function(){res()};
+        });
+      });
+      Promise.all(tasks).then(resolve);
+    });
+  }catch(e){}
+}
+
+function rebuildActivePlaylist(){
+  objectUrls.forEach(function(u){try{URL.revokeObjectURL(u)}catch(e){}});
+  objectUrls=[];
+}
+
+async function fetchDefaultSongs(){
+  var jobs=[];
+  MOODS.forEach(function(m){
+    defaultSongs[m.k]=[];
+    for(var i=1;i<=5;i++)(function(i){
+      var url=m.k+i+".mp3";
+      jobs.push(fetch(url,{method:"HEAD"}).then(function(r){
+        if(r.ok)defaultSongs[m.k][i-1]={name:m.name+" default "+i,url:url,isCustom:false};
+      }).catch(function(){}));
+    })(i);
+  });
+  await Promise.all(jobs);
+  MOODS.forEach(function(m){defaultSongs[m.k]=defaultSongs[m.k].filter(Boolean)});
+}
+
+function syncSongsAndRender(){
+  var anyCustom=false;
+  MOODS.forEach(function(m){
+    if(customSongs[m.k]&&customSongs[m.k].length>0){
+      songs[m.k]=customSongs[m.k];
+      anyCustom=true;
+    }else{
+      songs[m.k]=defaultSongs[m.k];
+    }
+    nextIdx[m.k]=0;
+  });
+
+  $("resetAll").style.display=anyCustom?"inline-block":"none";
+
+  $("songinfo").innerHTML=MOODS.map(function(m){
+    var list=songs[m.k];
+    var isCust=customSongs[m.k]&&customSongs[m.k].length>0;
+    var badge=isCust?'<span class="badge-src">Custom (Device)</span>':'<span class="badge-src">Default (Site)</span>';
+    var tracksHtml=list.length
+      ?'<ul class="track-list">'+list.map(function(s){return '<li>'+escapeHtml(s.name)+'</li>'}).join("")+'</ul>'
+      :'<div style="font-size:.82rem;color:var(--muted);margin-top:4px">No audio yet (upload '+m.k+'1.mp3 to GitHub for default, or click Upload below)</div>';
+
+    return '<div class="mood-row">'
+      +'<div class="mood-top">'
+      +'<div><span class="mood-title">'+m.em+' '+m.name+'</span>'+badge+'</div>'
+      +'<div class="btn-group">'
+      +'<button type="button" class="sm ghost" data-upload="'+m.k+'">'+(isCust?'Replace MP3':'Upload MP3')+'</button>'
+      +(isCust?'<button type="button" class="sm del" data-reset="'+m.k+'">Use Default</button>':'')
+      +'</div></div>'
+      +tracksHtml
+      +'</div>';
+  }).join("");
+}
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]});
+}
+
+$("songinfo").addEventListener("click",async function(e){
+  var upBtn=e.target.closest("[data-upload]");
+  if(upBtn){
+    pickingMood=upBtn.getAttribute("data-upload");
+    filePicker.value="";
+    filePicker.click();
+    return;
+  }
+  var rstBtn=e.target.closest("[data-reset]");
+  if(rstBtn){
+    var k=rstBtn.getAttribute("data-reset");
+    await deleteCustomFromDB(k);
+    customSongs[k]=[];
+    syncSongsAndRender();
+    setStatus(mood(k).name+" reset to site default audio.");
+  }
+});
+
+$("resetAll").addEventListener("click",async function(){
+  await deleteCustomFromDB(null);
+  MOODS.forEach(function(m){customSongs[m.k]=[]});
+  syncSongsAndRender();
+  setStatus("All moods reset to site default audio.");
+});
+
+filePicker.addEventListener("change",async function(){
+  if(!pickingMood||!filePicker.files||!filePicker.files.length)return;
+  var k=pickingMood;
+  var files=Array.from(filePicker.files).slice(0,5);
+  setStatus("Saving "+files.length+" audio file(s) for "+mood(k).name+"...");
+  try{
+    var toStore=[];
+    var newTracks=[];
+    for(var i=0;i<files.length;i++){
+      var f=files[i];
+      var buf=await f.arrayBuffer();
+      var blob=new Blob([buf],{type:f.type||"audio/mpeg"});
+      toStore.push({name:f.name,blob:blob});
+      var u=URL.createObjectURL(blob);
+      objectUrls.push(u);
+      newTracks.push({name:f.name,url:u,isCustom:true});
+    }
+    await saveCustomToDB(k,toStore);
+    customSongs[k]=newTracks;
+    syncSongsAndRender();
+    setStatus("Saved "+files.length+" custom audio file(s) for "+mood(k).name+"!");
+  }catch(err){
+    setStatus("Could not save audio: "+(err&&err.message?err.message:err));
+  }
+});
+
+async function initSongs(){
+  await fetchDefaultSongs();
+  await loadCustomFromDB();
+  syncSongsAndRender();
 }
 
 function playNext(k){
 var list=songs[k],m=mood(k);
-if(!list.length){audio.pause();now.textContent=m.em+" No songs for "+m.name+" yet";return}
+if(!list.length){audio.pause();now.textContent=m.em+" No audio for "+m.name+" yet";return}
 var i=nextIdx[k]%list.length;
 nextIdx[k]=(i+1)%list.length;
 audio.src=list[i].url;
@@ -208,7 +399,7 @@ quoteEl.classList.remove("show");now.textContent="";setStatus("Stopped.");
 $("stop").addEventListener("click",stop);
 $("recal").addEventListener("click",function(){base=null;calib=[];setQuote("Relax your face for a moment...")});
 goBtn.addEventListener("click",start);
-loadSongs();
+initSongs();
 })();
 </script>
 </body>
